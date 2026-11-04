@@ -70,6 +70,29 @@ def _pw_clear(db: Session, member_id: int) -> None:
 @router.get("", response_model=list[MemberSummaryOut])
 def list_members(db: Session = Depends(get_db), is_admin: bool = Depends(optional_admin)):
     members = db.scalars(select(MemberProfile).order_by(MemberProfile.id)).all()
+    # Latest run per member in ONE query, extracting only the three JSON keys
+    # the roster card shows. This used to be one query per member (N+1) that
+    # also dragged each run's full ~66KB result across the wire.
+    newest = (
+        select(func.max(SimulationRun.id))
+        .group_by(SimulationRun.member_id)
+        .scalar_subquery()
+    )
+    latest_by_member = {
+        mid: {
+            "readiness": readiness,
+            "total_at_payout": total_at_payout,
+            "cpf_life_monthly": (cpf or {}).get("monthly_payout"),
+        }
+        for mid, readiness, total_at_payout, cpf in db.execute(
+            select(
+                SimulationRun.member_id,
+                SimulationRun.result["readiness"],
+                SimulationRun.result["ra_at_payout"],
+                SimulationRun.result["cpf_life"],
+            ).where(SimulationRun.id.in_(newest))
+        )
+    }
     out = []
     for m in members:
         # Don't leak a protected client's balances/projection in the roster to
@@ -77,21 +100,7 @@ def list_members(db: Session = Depends(get_db), is_admin: bool = Depends(optiona
         masked = bool(m.password_hash) and not is_admin
         bal = m.balances or {}
         current_total = 0.0 if masked else float(sum(bal.get(k, 0) for k in ("OA", "SA", "MA", "RA")))
-        latest = None
-        if not masked:
-            run = db.scalars(
-                select(SimulationRun)
-                .where(SimulationRun.member_id == m.id)
-                .order_by(SimulationRun.id.desc())
-            ).first()
-            if run:
-                r = run.result or {}
-                cpf = r.get("cpf_life") or {}
-                latest = {
-                    "readiness": r.get("readiness"),
-                    "total_at_payout": r.get("ra_at_payout"),
-                    "cpf_life_monthly": cpf.get("monthly_payout"),
-                }
+        latest = None if masked else latest_by_member.get(m.id)
         out.append({
             "id": m.id, "name": m.name, "dob": m.dob,
             "employment_status": m.employment_status,

@@ -5,14 +5,11 @@ import uuid
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.limiter import limiter
+from app.core.limiter import RateLimitMiddleware, limiter
 from app.core.logging import init_sentry, setup_logging, timed_ms
 from app.db.session import get_db
 
@@ -24,11 +21,9 @@ def create_app() -> FastAPI:
     sentry_enabled = init_sentry()
 
     app = FastAPI(title="CPF Builder API")
-    app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     # Blanket per-IP rate limit on every route (see app/core/limiter.py) — on
     # top of, not instead of, the DB-backed lockout on admin/member login.
-    app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(RateLimitMiddleware, limiter=limiter)
     # Simulation/analysis responses are large JSON (60+ projection years of
     # nested balances); gzip cuts them ~10x on the wire, the single biggest
     # latency win for remote users on slow links.
@@ -101,6 +96,7 @@ def create_app() -> FastAPI:
     from app.routers.member import router as member_router
     from app.routers.simulation import router as simulation_router
     from app.routers.analysis import router as analysis_router
+    from app.routers.bootstrap import router as bootstrap_router
 
     app.include_router(auth_router)
     app.include_router(maintenance_router)
@@ -108,6 +104,7 @@ def create_app() -> FastAPI:
     app.include_router(member_router)
     app.include_router(simulation_router)
     app.include_router(analysis_router)
+    app.include_router(bootstrap_router)
 
     return app
 

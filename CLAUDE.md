@@ -101,6 +101,7 @@ api/
 │   │   ├── member.py           # POST /members, GET /members/{id}
 │   │   ├── simulation.py       # POST /members/{id}/simulate
 │   │   ├── analysis.py         # GET /analysis (age of milestones, readiness)
+│   │   ├── bootstrap.py        # GET /members/{id}/bootstrap: member+sim+analysis+policy in 1 request
 │   │   ├── policy.py           # GET /policies, POST /policies (admin)
 │   │   ├── auth.py             # JWT auth (pyjwt + bcrypt), admin login + lockout
 │   │   └── maintenance.py      # /health, schema reset

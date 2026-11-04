@@ -218,14 +218,44 @@ export const peekPolicy = (year: number) => peek<Record<string, unknown>>(`polic
 export const peekAnalysis = (id: number, body: Record<string, unknown> = DEFAULT_ANALYSIS_PARAMS) =>
   peek<Analysis>(`analysis:${id}:${JSON.stringify(body)}`);
 
+interface Bootstrap {
+  year: number;
+  member: Member;
+  simulation: SimRun | null;
+  analysis: Analysis | null;
+  policy: Record<string, unknown> | null;
+}
+
 // Kick off every read-only cross-tab call as early as possible (on entering a
 // client) so every tab reuses one cached result instead of paying its own
-// round-trip on first visit. Fire-and-forget, run in parallel — none of these
-// need the member profile to have resolved first.
+// round-trip on first visit.
+//
+// Cold path: ONE request (/members/{id}/bootstrap) fills the member, projection,
+// analysis and policy cache entries. Four parallel requests each pay their own
+// serverless cold start and DB connect; one pays it once. If any of those keys
+// is already cached or in flight (a tab got there first, or a prior warm), fall
+// back to topping up the missing ones individually so nothing is fetched twice.
 export function warmClient(id: number) {
-  simulate(id, 91).catch(() => {});
-  getActivePolicy(new Date().getFullYear()).catch(() => {});
-  getAnalysis(id, DEFAULT_ANALYSIS_PARAMS).catch(() => {});
+  const year = new Date().getFullYear();
+  const analysisKey = `analysis:${id}:${JSON.stringify(DEFAULT_ANALYSIS_PARAMS)}`;
+  const keys = [`member:${id}`, `sim:${id}:91`, `policy:${year}`, analysisKey];
+  if (keys.some((k) => _cache.has(k))) {
+    getMember(id).catch(() => {});
+    simulate(id, 91).catch(() => {});
+    getActivePolicy(year).catch(() => {});
+    getAnalysis(id, DEFAULT_ANALYSIS_PARAMS).catch(() => {});
+    return;
+  }
+  const boot = apiGet<Bootstrap>(`/members/${id}/bootstrap`, id);
+  // A null slot (that projection couldn't run, or the server's calendar year
+  // differs from the browser's) falls back to the normal individual request.
+  cached(keys[0], () => boot.then((b) => b.member)).catch(() => {});
+  cached(keys[1], () => boot.then((b) => b.simulation ?? apiPost<SimRun>(
+    `/members/${id}/simulate`, { end_age: 91, persist: false }, id))).catch(() => {});
+  cached(keys[2], () => boot.then((b) => (b.year === year && b.policy) ||
+    apiGet<Record<string, unknown>>(`/policy/active?year=${year}`))).catch(() => {});
+  cached(keys[3], () => boot.then((b) => b.analysis ?? apiPost<Analysis>(
+    `/members/${id}/analysis`, DEFAULT_ANALYSIS_PARAMS, id))).catch(() => {});
 }
 
 export async function ingestPolicy(file: File): Promise<IngestResult> {
