@@ -12,7 +12,7 @@ import { ErrorState } from "@/components/error-state";
 import { sgd } from "@/lib/format";
 import {
   getWhatIf, setWhatIf, simulateOaSplit, realValue,
-  CPFIS_OA_FLOOR, CPFIS_STOCK_LIMIT, CPFIS_GOLD_LIMIT, OA_TOPUP_CAP,
+  CPFIS_OA_FLOOR, cpfisStockCap, cpfisGoldCap, OA_TOPUP_CAP,
   OA_RATE,
 } from "@/lib/whatif";
 
@@ -321,9 +321,11 @@ export default function OaPage({
     invNotes.push(
       `Hypothetical: in reality CPF requires ${sgd(CPFIS_OA_FLOOR)} to stay in the OA before you may invest, which would cap the invested amount at ${sgd(cpfisInvestible)} here. Not enforced in this scenario.`,
     );
-  if (investedAtStart > cpfisInvestible * CPFIS_STOCK_LIMIT && cpfisInvestible > 0)
+  // The limits apply to "investible savings" = the whole OA balance (plus amounts
+  // withdrawn for investment/education), NOT just the part above the $20k.
+  if (investedAtStart > cpfisStockCap(oaAtInvAge) && oaAtInvAge > 0)
     invNotes.push(
-      `In reality stocks are capped at 35% of investible savings (${sgd(cpfisInvestible * CPFIS_STOCK_LIMIT)}) and gold at 10% (${sgd(cpfisInvestible * CPFIS_GOLD_LIMIT)}); the rest must go into other CPFIS-included products.`,
+      `In reality stocks are capped at 35% of your investible savings (${sgd(cpfisStockCap(oaAtInvAge))}) and gold at 10% (${sgd(cpfisGoldCap(oaAtInvAge))}); the rest must go into other CPFIS-included products.`,
     );
   if (invRate < 2.5 && investedAtStart > 0)
     invNotes.push(

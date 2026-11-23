@@ -9,7 +9,10 @@ import { PageHeading, MillionaireIcon, RocketIcon } from "@/components/icons";
 import { ErrorState } from "@/components/error-state";
 import { useAdmin } from "@/lib/admin";
 import { sgd, sgdCompact } from "@/lib/format";
-import { buildScenario, getWhatIf, OA_RATE, SA_RATE as RA_RATE } from "@/lib/whatif";
+import {
+  buildScenario, getWhatIf, OA_RATE, SA_RATE as RA_RATE,
+  investibleOa, cpfisStockCap, cpfisGoldCap,
+} from "@/lib/whatif";
 
 // ── CPF constants (mirror api/app/engines: interest.py / cpflife.py) ──────────
 const LONGEVITY = 90;
@@ -150,7 +153,6 @@ export default function MillionairePage({ params }: { params: Promise<{ id: stri
       <IncomePlanner id={Number(id)} ers={ers} proj={proj} yearForAge={yearForAge} currentAge={currentAge} />
       <TransferCard member={member} frs={proj(frs, currentYear)} bhs={bhs} />
       <CpfisCard member={member} />
-      <CpfisWhatIfCard member={member} />
       <WhatIfCard
         uid="wi-proj"
         title="Projected CPF LIFE Delay Payouts (65 → 70)"
@@ -427,11 +429,9 @@ function TransferCard({ member, frs, bhs }: { member: Member; frs: number; bhs: 
 // ── 4. CPFIS-OA Investment ──────────────────────────────────────────────────────
 function CpfisCard({ member }: { member: Member }) {
   const oa = member.balances.OA;
-  const sa = member.balances.SA;
-  const investible = Math.max(oa - 20000, 0);
-  const maxStock = investible * 0.35;
-  const maxGold = investible * 0.1;
-  const saOk = sa >= 40000;
+  const investible = investibleOa(oa);
+  const maxStock = cpfisStockCap(oa);
+  const maxGold = cpfisGoldCap(oa);
 
   const [invested, setInvested] = useState(Math.round(Math.min(maxStock, investible)));
   const [ret, setRet] = useState(6);
@@ -451,16 +451,18 @@ function CpfisCard({ member }: { member: Member }) {
   }
 
   const warnings: string[] = [];
-  if (!saOk) warnings.push(`You need at least $40,000 in SA to invest OA under CPFIS (current SA ${sgd(sa)}).`);
-  if (invested > investible) warnings.push(`You can only invest OA above $20,000 — max ${sgd(investible)}.`);
-  if (invested > maxStock) warnings.push(`Stocks are capped at 35% of investible OA (${sgd(maxStock)}); gold at 10% (${sgd(maxGold)}).`);
+  if (invested > investible) warnings.push(`You can only invest OA after setting aside $20,000 — max ${sgd(investible)}.`);
+  if (invested > maxStock) warnings.push(`Stocks are capped at 35% of your investible savings (${sgd(maxStock)}); gold at 10% (${sgd(maxGold)}).`);
 
   return (
     <section className={`${cardClass} mb-4`} aria-label="CPFIS OA investment">
       <h2 className="text-base font-semibold">CPFIS-OA Investment</h2>
       <p className="mt-1 text-sm text-[var(--color-muted)]">
-        Invest OA above $20,000 (SA must be ≥ $40,000; MA can&apos;t be touched). Stocks capped at 35%,
-        and gold at 10% of what you can invest.
+        You can invest OA after setting aside $20,000 in the OA — no minimum SA is needed (SA is a
+        separate CPFIS-SA scheme with its own $40,000 floor; MA can&apos;t be touched). Stocks are capped
+        at 35% and gold at 10% of your investible savings (your OA balance plus anything withdrawn for
+        investment and education). You must be 18+, not an undischarged bankrupt, and have completed
+        the CPFIS Self-Awareness Questionnaire.
       </p>
 
       <div className="mt-3 grid gap-3 rounded-xl bg-[var(--color-surface-raised)] p-3 text-sm sm:grid-cols-3">
@@ -519,105 +521,6 @@ function CpfisCard({ member }: { member: Member }) {
       <p className="mt-2 text-xs text-[var(--color-muted)]">
         Returns are your assumption, not guaranteed — CPFIS investments can lose money, unlike the
         2.5% OA floor.
-      </p>
-    </section>
-  );
-}
-
-// ── 4b. What-If CPFIS-OA Investment Scenario (ignores the SA ≥ $40k gate) ───────
-function CpfisWhatIfCard({ member }: { member: Member }) {
-  const oa = member.balances.OA;
-  const investible = Math.max(oa - 20000, 0);
-  const maxStock = investible * 0.35;
-  const maxGold = investible * 0.1;
-
-  const [invested, setInvested] = useState(Math.round(Math.min(maxStock, investible)));
-  const [ret, setRet] = useState(6);
-  const [result, setResult] = useState<
-    { invested: number; ret: number; rows: { yr: number; investedVal: number; floor: number; total: number }[] } | null
-  >(null);
-
-  function compute() {
-    const r = ret / 100;
-    const floorBase = oa - invested; // kept $20k + uninvested OA, all at 2.5%
-    const rows = [5, 10, 15, 20, 25, 30].map((yr) => {
-      const investedVal = invested * (1 + r) ** yr;
-      const floor = floorBase * (1 + OA_RATE) ** yr;
-      return { yr, investedVal: Math.round(investedVal), floor: Math.round(floor), total: Math.round(investedVal + floor) };
-    });
-    setResult({ invested, ret, rows });
-  }
-
-  const warnings: string[] = [];
-  if (invested > investible) warnings.push(`You can only invest OA above $20,000 — max ${sgd(investible)}.`);
-  if (invested > maxStock) warnings.push(`Stocks are capped at 35% of investible OA (${sgd(maxStock)}); gold at 10% (${sgd(maxGold)}).`);
-
-  return (
-    <section className={`${cardClass} mb-4`} aria-label="What-if CPFIS-OA investment scenario">
-      <h2 className="text-base font-semibold">What-If CPFIS-OA Investment Scenario</h2>
-      <p className="mt-1 text-sm text-[var(--color-muted)]">
-        Same CPFIS-OA math as above, but ignores the &quot;SA ≥ $40,000&quot; eligibility gate — model
-        any amount you choose to invest from OA above $20,000, regardless of your current SA balance.
-        The stock and gold limits still apply.
-      </p>
-
-      <div className="mt-3 grid gap-3 rounded-xl bg-[var(--color-surface-raised)] p-3 text-sm sm:grid-cols-3">
-        <div><p className="text-xs text-[var(--color-muted)]">Investible OA (above $20k)</p><p className="font-semibold tabular-nums">{sgd(investible)}</p></div>
-        <div><p className="text-xs text-[var(--color-muted)]">Max stocks (35%)</p><p className="font-semibold tabular-nums">{sgd(maxStock)}</p></div>
-        <div><p className="text-xs text-[var(--color-muted)]">Max gold (10%)</p><p className="font-semibold tabular-nums">{sgd(maxGold)}</p></div>
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="cpwi-amt" className="mb-1 block text-xs font-medium">Amount invested from OA (S$)</label>
-          <input id="cpwi-amt" type="number" min={0} step={1000} value={invested || ""} placeholder="0"
-            onChange={(e) => setInvested(Math.max(0, Number(e.target.value)))} className={inputClass}
-            aria-label="Amount invested from OA (what-if)" />
-        </div>
-        <div>
-          <label htmlFor="cpwi-ret" className="mb-1 block text-xs font-medium">Expected annual return (%/yr)</label>
-          <input id="cpwi-ret" type="number" min={0} max={30} step={0.5} value={ret}
-            onChange={(e) => setRet(Math.max(0, Math.min(30, Number(e.target.value))))} className={inputClass}
-            aria-label="Expected annual return percent (what-if)" />
-        </div>
-      </div>
-
-      {warnings.length > 0 && (
-        <div role="alert" className="mt-3 space-y-1">
-          {warnings.map((w) => <p key={w} className="text-sm text-[var(--color-error)]">⚠ {w}</p>)}
-        </div>
-      )}
-
-      <button onClick={compute} className={`${btnClass} mt-4`}>Compute</button>
-
-      {result && (
-        <div role="status" aria-live="polite" className="mt-4 space-y-4">
-          <div className="grid gap-3 rounded-xl bg-[var(--color-surface-raised)] p-4 sm:grid-cols-3">
-            <div><p className="text-xs text-[var(--color-muted)]">Current OA</p><p className="mt-0.5 text-lg font-bold tabular-nums">{sgd(oa)}</p></div>
-            <div><p className="text-xs text-[var(--color-muted)]">Invested OA amount</p><p className="mt-0.5 text-lg font-bold tabular-nums">{sgd(result.invested)}</p></div>
-            <div><p className="text-xs text-[var(--color-muted)]">@ {result.ret}%/yr</p><p className="mt-0.5 text-lg font-bold tabular-nums text-[var(--color-primary)]">{sgdCompact(result.rows[result.rows.length - 1].total)} in 30y</p></div>
-          </div>
-
-          <div role="img" aria-label="Expected OA value across years (what-if)" className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={result.rows} margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="yr" tick={{ fontSize: 11, fill: "var(--color-muted)" }} tickFormatter={(v) => `${v}y`} />
-                <YAxis tickFormatter={(v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`)} tick={{ fontSize: 11, fill: "var(--color-muted)" }} width={52} />
-                <Tooltip formatter={(v, n) => [sgd(typeof v === "number" ? v : null), n === "investedVal" ? "Invested (growth)" : n === "floor" ? "Uninvested OA (2.5%)" : "Total OA"]} labelFormatter={(y) => `After ${y} years`} contentStyle={tooltipStyle} />
-                <Legend formatter={(v) => (v === "investedVal" ? "Invested (growth)" : v === "floor" ? "Uninvested OA (2.5%)" : "Total OA")} wrapperStyle={{ fontSize: "12px" }} />
-                <Line isAnimationActive={false} type="monotone" dataKey="floor" stroke="var(--chart-grey)" strokeWidth={2} dot={false} />
-                <Line isAnimationActive={false} type="monotone" dataKey="investedVal" stroke="var(--chart-2)" strokeWidth={2} dot={false} />
-                <Line isAnimationActive={false} type="monotone" dataKey="total" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-      <p className="mt-2 text-xs text-[var(--color-muted)]">
-        Returns are your assumption, not guaranteed — CPFIS investments can lose money, unlike the
-        2.5% OA floor. This scenario is for modelling only; actual CPFIS-OA investing still requires
-        SA ≥ $40,000 under CPF rules.
       </p>
     </section>
   );
@@ -729,8 +632,7 @@ function OptimizerSection({
   const [rows, setRows] = useState<ScenarioRow[] | null>(null);
   const [chart, setChart] = useState<{ age: number; wealth: number }[] | null>(null);
 
-  const maxInvestible = member.balances.OA > 20000 && member.balances.SA >= 40000
-    ? Math.max(member.balances.OA - 20000, 0) : 0;
+  const maxInvestible = investibleOa(member.balances.OA);
   const [investAmt, setInvestAmt] = useState(Math.round(maxInvestible));
 
   const SCENARIOS = [
@@ -796,7 +698,7 @@ function OptimizerSection({
             onChange={(e) => setInvestAmt(Math.max(0, Number(e.target.value)))} className={inputClass}
             aria-label="Amount to invest via CPFIS" />
           <p className="mt-1 text-xs text-[var(--color-muted)]">
-            Max investible (OA above $20k, SA ≥ $40k): {sgd(maxInvestible)} · stocks ≤35% / gold ≤10%.
+            Max investible (OA above the $20k set aside): {sgd(maxInvestible)} · stocks ≤35% / gold ≤10%.
           </p>
         </div>
       </div>
@@ -852,7 +754,7 @@ function OptimizerSection({
             <ul className="mt-2 space-y-1 text-sm text-[var(--color-muted)]">
               <li>• Transfer OA→SA and use RSTU cash top-ups to reach the FRS, then the ERS, by age 55.</li>
               <li>• At 55, top the RA up to the ERS — the CPF LIFE base, compounding at 4% with no cap.</li>
-              <li>• Invest OA above $20k via CPFIS (keep $20k OA / $40k SA, MA untouched; stocks ≤35%, gold ≤10%).</li>
+              <li>• Invest OA above $20k via CPFIS (keep $20k in the OA, MA untouched; stocks ≤35%, gold ≤10% of investible savings).</li>
               <li>• Defer CPF LIFE to age <span className="font-semibold text-[var(--color-primary)]">{best.age}</span> for the highest permanent payout (+7%/yr, up to +35%).</li>
             </ul>
           </div>
@@ -893,7 +795,7 @@ function WithdrawalTimeline({
 }) {
   const oa = member.balances.OA;
   const ma = member.balances.MA;
-  const maxInvestible = oa > 20000 && member.balances.SA >= 40000 ? oa - 20000 : 0;
+  const maxInvestible = investibleOa(oa);
 
   const [startAge, setStartAge] = useState(65);
   const [rate, setRate] = useState(6);

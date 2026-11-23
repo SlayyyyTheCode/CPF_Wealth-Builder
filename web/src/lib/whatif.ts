@@ -77,15 +77,28 @@ export interface WhatIfParams {
   oaMortgage?: OaMortgageParams;
 }
 
-// ── CPFIS hard rules (cpf.gov.sg) ────────────────────────────────────────────
-/** You may only invest OA savings ABOVE this floor. */
+// ── CPFIS rules, per cpf.gov.sg "Investing your CPF savings" (page updated
+// 27 Aug 2026) ─────────────────────────────────────────────────────────────────
+/** CPFIS-OA: you may invest OA savings only after setting aside this much in the
+ *  OA. OA and SA investing are independent — investing OA needs NO minimum SA. */
 export const CPFIS_OA_FLOOR = 20_000;
-/** Sub-limits, as a share of investible savings. */
+/** CPFIS-SA: SA savings may be invested only after setting aside this much in
+ *  the SA. Not modelled in the app; kept so the rule is stated in one place. */
+export const CPFIS_SA_FLOOR = 40_000;
+/** Stock and gold limits, as a share of "investible savings". */
 export const CPFIS_STOCK_LIMIT = 0.35;
 export const CPFIS_GOLD_LIMIT = 0.10;
 
-/** Investible savings = OA balance above the $20k floor. */
+/** OA available to put into CPFIS: the balance above the $20k that must stay. */
 export const investibleOa = (oa: number) => Math.max(oa - CPFIS_OA_FLOOR, 0);
+
+/** The base the 35% / 10% limits apply to. CPF defines "investible savings" as
+ *  the OA balance PLUS what has been withdrawn for investment and education — the
+ *  WHOLE OA, not just the part above the $20k. (Amounts already withdrawn for
+ *  investment/education aren't tracked by this app, so this is the OA balance.) */
+export const cpfisLimitBase = (oa: number) => Math.max(oa, 0);
+export const cpfisStockCap = (oa: number) => cpfisLimitBase(oa) * CPFIS_STOCK_LIMIT;
+export const cpfisGoldCap = (oa: number) => cpfisLimitBase(oa) * CPFIS_GOLD_LIMIT;
 
 const KEY = (id: number) => `cpf_whatif_${id}`;
 

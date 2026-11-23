@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { YearRow } from "@/lib/types";
 import {
+  CPFIS_OA_FLOOR,
+  CPFIS_SA_FLOOR,
   OA_TOPUP_CAP,
   buildScenario,
   cappedTopup,
+  cpfisGoldCap,
+  cpfisStockCap,
   investibleOa,
   realValue,
   simulateOaSplit,
@@ -43,9 +47,27 @@ describe("realValue", () => {
 });
 
 describe("investibleOa", () => {
-  it("floors investible savings at the $20k CPFIS floor", () => {
+  it("only OA above the $20k set aside can be invested", () => {
     expect(investibleOa(15_000)).toBe(0);
     expect(investibleOa(25_000)).toBe(5_000);
+  });
+});
+
+// cpf.gov.sg "Investing your CPF savings" (updated 27 Aug 2026)
+describe("CPFIS rules", () => {
+  it("keeps the OA and SA floors independent ($20k OA, $40k SA)", () => {
+    expect(CPFIS_OA_FLOOR).toBe(20_000);
+    expect(CPFIS_SA_FLOOR).toBe(40_000);
+    // Investing OA depends on the OA alone — no SA argument exists.
+    expect(investibleOa.length).toBe(1);
+  });
+  it("applies the 35% stock / 10% gold limits to the WHOLE OA balance, not OA above $20k", () => {
+    expect(cpfisStockCap(100_000)).toBeCloseTo(35_000, 6);
+    expect(cpfisGoldCap(100_000)).toBeCloseTo(10_000, 6);
+    expect(cpfisStockCap(100_000)).toBeGreaterThan(investibleOa(100_000) * 0.35);
+  });
+  it("never goes negative", () => {
+    expect(cpfisStockCap(-5)).toBe(0);
   });
 });
 
