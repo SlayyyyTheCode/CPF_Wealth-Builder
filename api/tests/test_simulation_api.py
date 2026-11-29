@@ -190,3 +190,32 @@ def test_simulate_persist_true_with_override_does_not_persist(client):
 
     after_count = len(client.get(f"/members/{mid}/simulations").json())
     assert after_count == before_count
+
+
+# Out-of-range CPF LIFE inputs used to reach the engine and crash with a 500.
+import pytest  # noqa: E402
+
+
+def _member_id(client):
+    return client.post("/members", json=_employee_payload()).json()["id"]
+
+
+@pytest.mark.parametrize("body", [
+    {"payout_age": 60}, {"payout_age": 64}, {"payout_age": 71}, {"payout_age": 80},
+    {"cpf_life_plan": "Bogus"}, {"retirement_sum_target": "XYZ"},
+])
+@pytest.mark.parametrize("path,extra", [("simulate", {"end_age": 90, "persist": False}), ("analysis", {})])
+def test_invalid_cpf_life_inputs_are_422_not_500(client, body, path, extra):
+    mid = _member_id(client)
+    assert client.post(f"/members/{mid}/{path}", json={**extra, **body}).status_code == 422
+
+
+@pytest.mark.parametrize("payout_age", [65, 68, 70])
+@pytest.mark.parametrize("plan", ["Standard", "Escalating", "Basic"])
+@pytest.mark.parametrize("target", ["BRS", "FRS", "ERS"])
+def test_every_documented_cpf_life_combination_still_works(client, payout_age, plan, target):
+    mid = _member_id(client)
+    r = client.post(f"/members/{mid}/simulate", json={
+        "end_age": 90, "persist": False, "payout_age": payout_age,
+        "cpf_life_plan": plan, "retirement_sum_target": target})
+    assert r.status_code == 200

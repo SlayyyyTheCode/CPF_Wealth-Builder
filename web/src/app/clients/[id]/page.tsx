@@ -303,21 +303,19 @@ export default function ClientDashboard({ params }: { params: Promise<{ id: stri
           onPatch={patchWhatIf}
         />
 
-        <div role="note" className="mt-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3 text-xs text-[var(--color-muted)]">
-          <p className="font-semibold text-[var(--color-fg)]">Top up early in the year</p>
-          <p className="mt-1">
-            CPF computes interest monthly: money received this month starts earning from next month,
-            and the interest is credited by the following year and compounded annually. There is no
-            cut-off date after which you lose the year&apos;s interest, but every month you wait is a
-            month of interest you don&apos;t earn. CPF notes that a top-up made in January instead of
-            December can earn up to 20% more interest over 10 years.
-          </p>
-          <p className="mt-1">
-            If you also want tax relief, the top-up must be made within that calendar year, since
-            relief is given per calendar year. Cash top-ups can&apos;t be reversed. Source: cpf.gov.sg
-            (interest FAQ, Sep 2026; top-up page, Nov 2026).
-          </p>
-        </div>
+        <p role="note" className="mt-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3 text-xs text-[var(--color-muted)]">
+          <span className="font-semibold text-[var(--color-fg)]">Top up early:</span> CPF computes
+          interest monthly, so the earlier in the year you top up, the more months of interest you
+          earn.{" "}
+          <a
+            href="https://www.cpf.gov.sg/service/article/when-is-the-best-time-to-top-up-to-grow-my-saving"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-[var(--color-primary)] underline"
+          >
+            When is the best time to top up?
+          </a>
+        </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-[var(--color-surface-raised)] p-3">
@@ -344,6 +342,11 @@ export default function ClientDashboard({ params }: { params: Promise<{ id: stri
         <div className="mt-4">
           <WhatIfScenarioChart rows={scenRows} markerAge={selAge} />
         </div>
+        <p className="mt-2 text-xs text-[var(--color-muted)]">
+          Projections assume CPF&apos;s 4% interest floor on SA, MA and RA continues. CPF has extended
+          it only until 31 Dec 2027 (the formula rate is currently 3.06%), so later years could earn
+          less. Source: cpf.gov.sg interest rates page, Nov 2026.
+        </p>
 
         {/* MediSave (MA) — separate, not payout-eligible */}
         <div className="mt-4 rounded-xl border border-[var(--color-border)] p-3">

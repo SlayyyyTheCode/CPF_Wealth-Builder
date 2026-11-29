@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 # Money fields are capped at S$100M — far above any real CPF figure, low
@@ -8,10 +10,10 @@ _MONEY_CAP = 100_000_000
 class AnalysisRequest(BaseModel):
     annual_assessable_income: float = Field(default=0, ge=0, le=_MONEY_CAP)
     property_pledge_eligible: bool = False
-    cpf_life_plan: str = "Standard"
-    payout_age: int = Field(default=65, ge=55, le=90)
+    cpf_life_plan: Literal["Standard", "Escalating", "Basic"] = "Standard"
+    payout_age: int = Field(default=65, ge=65, le=70)
     end_age: int = Field(default=90, ge=1, le=120)
-    retirement_sum_target: str = "FRS"
+    retirement_sum_target: Literal["BRS", "FRS", "ERS"] = "FRS"
     apply_growth: bool = True
     growth_sum_rate: float | None = Field(default=None, ge=0, le=1)
     growth_bhs_rate: float | None = Field(default=None, ge=0, le=1)
