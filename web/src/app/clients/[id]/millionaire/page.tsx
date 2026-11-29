@@ -31,14 +31,16 @@ function annuityPv(payoutAge: number, plan: Plan, raRate = RA_RATE): number {
   }
   return pv;
 }
-const deferralBonus = (payoutAge: number) => Math.min(0.07 * (payoutAge - 65), 0.35);
-// First-month payout from a given RA at payout (deferral applied).
+// First-month payout from the RA balance AT the payout age. Callers already compound
+// the RA to that age, so deferral shows up as that growth plus the shorter payout
+// period — which is what CPF's "+7%/yr, up to 35% at 70" amounts to. Adding the
+// bonus on top double-counted it (~38% too high vs CPF's published table).
 function monthlyFromRA(ra: number, payoutAge: number, plan: Plan): number {
-  return (ra * (1 + deferralBonus(payoutAge))) / annuityPv(payoutAge, plan);
+  return ra / annuityPv(payoutAge, plan);
 }
 // RA needed at payout to produce a target first-month payout.
 function raForMonthly(target: number, payoutAge: number, plan: Plan): number {
-  return (target * annuityPv(payoutAge, plan)) / (1 + deferralBonus(payoutAge));
+  return target * annuityPv(payoutAge, plan);
 }
 // Level-annuity PV factor from one age to another (used for self-drawdown to 100).
 function levelAnnuityPv(fromAge: number, toAge: number, rate: number): number {

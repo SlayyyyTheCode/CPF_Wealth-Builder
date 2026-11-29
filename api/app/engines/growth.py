@@ -41,10 +41,14 @@ def recommend_strategies(ra_at_55: Decimal, ra_at_payout: Decimal, final: Accoun
             "estimated_benefit": benefit,
         })
 
-    # 2. CPF Deferral
+    # 2. CPF Deferral — the RA keeps earning its rate until the payout starts, so the
+    # balance at 70 is the balance at the chosen payout age grown for the extra years.
     if payout_age < 70:
+        cfg = {**policy.get("assumptions", {}).get("cpf_life", {}), **policy.get("cpf_life", {})}
+        ra_rate = Decimal(str(cfg.get("ra_rate", 0.04)))
+        ra_at_70 = ra_at_payout * (1 + ra_rate) ** (70 - payout_age)
         monthly_uplift = (
-            _monthly(ra_at_payout, dob, 70, plan, policy)
+            _monthly(ra_at_70, dob, 70, plan, policy)
             - _monthly(ra_at_payout, dob, payout_age, plan, policy)
         )
         benefit = round(monthly_uplift * 12, 2)

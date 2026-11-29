@@ -3,7 +3,13 @@
 Transparent annuity estimate (NOT CPF's pooled actuarial table): the RA balance is
 treated as an annuity-certain earning the RA interest rate, paid monthly to a fixed
 longevity age. Standard = level; Escalating = +2%/yr; Basic = -3%/yr (documented
-declining approximation). Deferral past 65 adds +7%/yr (capped +35% at 70).
+declining approximation; CPF publishes no Basic payout figures, so treat as illustrative).
+
+Deferral: `ra_at_payout` is the RA balance AT the payout age, so it already includes
+the interest earned while deferring, and the payout period is shorter. CPF's "+7%/yr,
+up to 35% at 70" is the net effect of exactly those two things, so it is reported
+(`deferral_bonus_applied`) but NOT applied again. Applying it on top overstated a
+deferred-to-70 payout by ~38% against CPF's published table.
 """
 from datetime import date
 from decimal import Decimal
@@ -64,7 +70,7 @@ def project_cpf_life(ra_at_payout: Decimal, dob: date, payout_age: int,
         return {**base, "monthly_payout": 0.0, "annual_payout": 0.0,
                 "lifetime_payout": 0.0, "break_even_age": 0}
 
-    ra_effective = ra_at_payout * (1 + deferral_bonus)
+    ra_effective = ra_at_payout
     n = (longevity - payout_age) * 12
     one_plus_r = 1 + r
 

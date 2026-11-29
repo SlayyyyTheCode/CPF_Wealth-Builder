@@ -187,7 +187,7 @@ export function FormulaAssumptions({
               Basic plan: payout declines −basic_decline / yr
             </code>
             <code className="mt-1 block font-mono text-[var(--color-primary)]">
-              deferral bonus = min(deferral_per_year × (payout_age − 65), deferral_cap)
+              deferral bonus (reference only) = min(deferral_per_year × (payout_age − 65), deferral_cap)
             </code>
           </>
         }
@@ -222,14 +222,14 @@ export function FormulaAssumptions({
           onChange={(v) => patch("cpf_life.basic_decline", v)}
         />
         <NumInput
-          label="deferral_per_year — bonus per deferred year"
+          label="deferral_per_year — CPF's uplift per deferred year (reference only)"
           value={value.cpf_life.deferral_per_year}
           step={0.01}
           min={0}
           onChange={(v) => patch("cpf_life.deferral_per_year", v)}
         />
         <NumInput
-          label="deferral_cap — max deferral bonus"
+          label="deferral_cap — CPF's max deferral uplift (reference only)"
           value={value.cpf_life.deferral_cap}
           step={0.01}
           min={0}
