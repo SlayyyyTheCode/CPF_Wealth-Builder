@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIsAdmin } from "@/lib/admin";
 import { ThemeToggle } from "./theme-toggle";
+import { YearEndReminder } from "./year-end-reminder";
 
 interface TabDef {
   label: string;
@@ -101,7 +102,10 @@ export function AppShell({
           </nav>
         )}
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <YearEndReminder clientId={clientId} />
+        {children}
+      </main>
     </div>
   );
 }

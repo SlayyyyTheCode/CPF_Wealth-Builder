@@ -192,8 +192,8 @@ function CpfTopupCard({
       <div>
         <h3 className="font-semibold">Top up your CPF account</h3>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Cash top-up to SA/RA (RSTU). Cap S$8,000 self. Tax relief on the
-          top-up.
+          Cash top-up to your SA/RA or MediSave. Relief cap S$8,000 a year for
+          yourself, plus another S$8,000 for loved ones.
         </p>
       </div>
       <div className="space-y-2">
@@ -450,7 +450,7 @@ function TaxAfterDeductionCard({
               </p>
             </div>
             <div>
-              <p className="text-xs text-[var(--color-muted)]">Total Taxable Income For This Year</p>
+              <p className="text-xs text-[var(--color-muted)]">Estimated Tax After Reliefs</p>
               <p className="mt-0.5 text-lg font-bold tabular-nums">{sgd(result.taxableAfter)}</p>
               <p className="text-xs text-[var(--color-muted)]">tax payable − tax saved</p>
             </div>
@@ -549,7 +549,7 @@ export function TaxMethods({ initialResidency = "citizen" }: { initialResidency?
           uid="parent-relief"
           income={income}
           title="Take care of your ageing parents"
-          description="Parent Relief: up to S$9,000 per parent (S$14,000 if living with you); higher for Handicapped Parent Relief. Conditions apply."
+          description="Parent Relief per dependant (up to 2): S$9,000 if they live with you, S$5,500 if not. Parent Relief (Disability): S$14,000 / S$10,000. Conditions apply."
           inputLabel="Parent relief claimed (S$)"
           amount={parent}
           setAmount={setParent}
