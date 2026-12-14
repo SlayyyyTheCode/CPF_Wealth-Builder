@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { listMembers, peekMembers } from "@/lib/api";
 import type { MemberSummary } from "@/lib/types";
 import { ClientCard } from "./client-card";
@@ -8,11 +8,16 @@ import { ErrorState } from "./error-state";
 import { RocketIcon } from "./icons";
 import { useAdmin } from "@/lib/admin";
 
+const noSubscribe = () => () => {};
+
 export function ClientGrid({ onNew }: { onNew: () => void }) {
   const [rows, setRows] = useState<MemberSummary[] | null>(() => peekMembers());
   const [q, setQ] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const { isAdmin, login, logout } = useAdmin();
+  // The server has no cached roster, so the first browser render must not use it
+  // either (hydration mismatch); it appears immediately afterwards.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   const load = useCallback(() => {
     listMembers().then(setRows).catch((e) => setErr(e.message));
@@ -20,7 +25,7 @@ export function ClientGrid({ onNew }: { onNew: () => void }) {
   useEffect(() => { load(); }, [load]);
 
   if (err) return <ErrorState message={err} onRetry={() => { setErr(null); load(); }} />;
-  if (rows === null)
+  if (!hydrated || rows === null)
     return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2].map(i =>
       <div key={i} className="h-32 animate-pulse rounded-2xl bg-[var(--color-surface-raised)]" />)}</div>;
 
