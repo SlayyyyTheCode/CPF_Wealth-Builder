@@ -2,7 +2,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
-import { getMember, warmClient, verifyMemberPassword } from "@/lib/api";
+import { getMember, warmClient, verifyMemberPassword, forgotPassword } from "@/lib/api";
 import type { Member } from "@/lib/types";
 
 export default function ClientLayout({
@@ -18,6 +18,21 @@ export default function ClientLayout({
   const [pw, setPw] = useState("");
   const [pwErr, setPwErr] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+
+  async function sendReset() {
+    setSending(true);
+    setResetMsg(null);
+    try {
+      await forgotPassword(Number(id));
+      setResetMsg("Reset link sent to the email this client registered with. It works for 30 minutes.");
+    } catch (e) {
+      setResetMsg((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
 
   useEffect(() => {
     let ok = true;
@@ -75,6 +90,15 @@ export default function ClientLayout({
             aria-label="Client password"
           />
           {pwErr && <p role="alert" className="mt-2 text-sm text-[var(--color-error)]">{pwErr}</p>}
+          <button
+            type="button"
+            onClick={sendReset}
+            disabled={sending}
+            className="mt-2 text-sm font-semibold text-[var(--color-primary)] underline disabled:opacity-50"
+          >
+            {sending ? "Sending…" : "Forgot password?"}
+          </button>
+          {resetMsg && <p role="status" className="mt-1 text-sm text-[var(--color-muted)]">{resetMsg}</p>}
           <div className="mt-4 flex items-center justify-between">
             <Link href="/" className="text-sm text-[var(--color-muted)] hover:underline">← Back to clients</Link>
             <button

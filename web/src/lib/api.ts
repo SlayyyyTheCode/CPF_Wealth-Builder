@@ -273,6 +273,24 @@ export const createSnapshot = (body: Record<string, unknown>) =>
 export const approveSnapshot = (id: number) =>
   apiPost<{ id: number; status: string }>(`/policy/snapshots/${id}/approve`, {});
 
+// These two surface the server's own wording ("link expired", "not set up yet").
+async function postForMessage<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const detail = await res.json().then((j: { detail?: unknown }) => j.detail).catch(() => null);
+    throw new Error(typeof detail === "string" ? detail : `Request failed: ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+export const forgotPassword = (id: number) =>
+  postForMessage<{ sent: boolean }>(`/members/${id}/forgot-password`, {});
+export const confirmPasswordReset = (token: string, password: string) =>
+  postForMessage<{ reset: boolean; member_id: number }>("/password-reset/confirm", { token, password });
+
 export const verifyMemberPassword = async (id: number, password: string) => {
   const r = await apiPost<{ ok: boolean; token?: string | null }>(`/members/${id}/verify-password`, { password });
   if (r.ok && r.token) setMemberToken(id, r.token);  // unlock subsequent calls

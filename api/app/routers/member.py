@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models.member import MemberProfile
 from app.models.simulation import SimulationRun
 from app.models.auth_attempt import PasswordAttempt
+from app.models.password_reset import PasswordResetToken
 from app.schemas.member import (
     MemberCreate, MemberOut, MemberSummaryOut, MemberUpdate, PasswordVerify,
 )
@@ -171,6 +172,7 @@ def delete_member(member_id: int, db: Session = Depends(get_db), _: str = Depend
     for r in runs:
         db.delete(r)
     db.execute(delete(PasswordAttempt).where(PasswordAttempt.member_id == member_id))
+    db.execute(delete(PasswordResetToken).where(PasswordResetToken.member_id == member_id))
     db.delete(m)
     db.commit()
 
@@ -191,6 +193,17 @@ def update_member(
     data = payload.model_dump(exclude_unset=True)
     if not is_admin:
         data.pop("special_access", None)
+    # The reset email is fixed once registered. A member may add a missing one
+    # only on a password-protected profile (or while protecting it): otherwise a
+    # stranger could plant their address on an open profile and later "reset"
+    # the owner's password.
+    if "email" in data and not is_admin:
+        protected = bool(m.password_hash or data.get("password"))
+        if m.email or not protected or not data["email"]:
+            data.pop("email")
+    # A new address or password makes any reset link already sent stale.
+    if "email" in data or data.get("password") is not None:
+        db.execute(delete(PasswordResetToken).where(PasswordResetToken.member_id == member_id))
     # Optional per-client password set/replace (hash it; never store plaintext).
     # A reset also clears the brute-force throttle window, so a member the
     # admin just helped can sign in with the new password immediately instead

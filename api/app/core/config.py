@@ -31,6 +31,17 @@ class Settings(BaseSettings):
     # Blank = disabled. See app/core/logging.py.
     SENTRY_DSN: str = ""
 
+    # --- Password-reset email (optional) ---
+    # Reset is switched off until SMTP_HOST, MAIL_FROM and APP_BASE_URL are set.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587  # 465 = implicit TLS; anything else uses STARTTLS
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    MAIL_FROM: str = ""
+    # Public URL of the web app, used to build the link. Deliberately not taken
+    # from the request: a forged Host header would redirect the reset link.
+    APP_BASE_URL: str = ""
+
     # --- Rate limiting ---
     # Per-client-IP, applies to every route by default (see app/core/limiter.py).
     # Auth login attempts have their own, stricter, DB-backed lockout on top of this.

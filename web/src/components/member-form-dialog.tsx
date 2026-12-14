@@ -7,11 +7,11 @@ import { useToast } from "./toast";
 type FormState = {
   name: string; dob: string; wage: string; emp: string;
   oa: string; sa: string; ma: string; ra: string;
-  mortgage: string; increment: string; bonus: string; password: string;
+  mortgage: string; increment: string; bonus: string; password: string; email: string;
 };
 const EMPTY: FormState = {
   name: "", dob: "", wage: "", emp: "employee",
-  oa: "", sa: "", ma: "", ra: "", mortgage: "", increment: "", bonus: "", password: "",
+  oa: "", sa: "", ma: "", ra: "", mortgage: "", increment: "", bonus: "", password: "", email: "",
 };
 
 // Age this calendar year from a "MM/YYYY" birth month.
@@ -54,6 +54,10 @@ export function MemberFormDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) { setErr("Name, date of birth (MM/YYYY) and wage are required."); return; }
+    if (f.password && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) {
+      setErr("Enter a valid email so the password can be reset if it's forgotten.");
+      return;
+    }
     setBusy(true); setErr(null);
     const [mm, yyyy] = f.dob.trim().split("/");
     const num = (s: string) => Math.max(0, Number(s) || 0);
@@ -67,6 +71,7 @@ export function MemberFormDialog({
       salary_increment_pct: num(f.increment) / 100,
       bonus_months: num(f.bonus),
       ...(f.password ? { password: f.password } : {}),
+      ...(f.email.trim() ? { email: f.email.trim() } : {}),
     };
     try { await createMember(payload); toast.success(`Client "${payload.name}" created`); setF(EMPTY); onCreated(); }
     catch (e2) { const msg = (e2 as Error).message; setErr(msg); toast.error(`Could not create client: ${msg}`); }
@@ -166,6 +171,16 @@ export function MemberFormDialog({
               onChange={(e) => setF({ ...f, password: e.target.value })} />
           </label>
         </div>
+
+        <label className="mt-3 block text-sm">
+          Email for password reset {f.password ? "(required with a password)" : "(optional)"}
+          <input type="email" className={field} value={f.email} autoComplete="email" maxLength={254}
+            placeholder="name@example.com"
+            onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <span className="mt-0.5 block text-xs text-[var(--color-muted)]">
+            Only the administrator can change it after the client is created.
+          </span>
+        </label>
 
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={onClose}

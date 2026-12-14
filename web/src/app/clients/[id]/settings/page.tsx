@@ -49,6 +49,7 @@ export default function SettingsPage({ params }: { params: Promise<{ id: string 
   const [increment, setIncrement] = useState(() => seed?.increment ?? ""); // salary increment %/yr
   const [bonus, setBonus] = useState(() => seed?.bonus ?? "");         // annual bonus in months
   const [password, setPassword] = useState(""); // set/replace per-client password
+  const [email, setEmail] = useState(""); // password-reset address
   const [access, setAccess] = useState(() => seed?.access ?? false); // CPF Millionaire + self-edit access
 
   const [busy, setBusy] = useState(false);
@@ -119,6 +120,7 @@ export default function SettingsPage({ params }: { params: Promise<{ id: string 
       bonus_months: Number(bonus) || 0,
       // Only set the password when the user typed a new one.
       ...(password ? { password } : {}),
+      ...(email.trim() ? { email: email.trim() } : {}),
       // Only the admin can grant/revoke access; the backend ignores it otherwise.
       ...(isAdmin ? { special_access: access } : {}),
     };
@@ -127,6 +129,7 @@ export default function SettingsPage({ params }: { params: Promise<{ id: string 
       const updated = await updateMember(Number(id), body);
       setMember(updated);
       setPassword("");
+      setEmail("");
       setSaved(true);
       toast.success("Changes saved");
     } catch (e) {
@@ -303,6 +306,32 @@ export default function SettingsPage({ params }: { params: Promise<{ id: string 
               />
               <p className="mt-1 text-xs text-[var(--color-muted)]">
                 Protects this client&apos;s dashboard. Leave blank to keep the current password.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="cemail" className={labelCls}>Email for password reset</label>
+              {member.has_email && !isAdmin ? (
+                <p id="cemail" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-3 py-2 text-sm text-[var(--color-muted)]">
+                  {member.email_masked}
+                </p>
+              ) : (
+                <input
+                  id="cemail"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={!canEdit || (!isAdmin && !member.has_password && !password)}
+                  placeholder={member.email_masked ?? "name@example.com"}
+                />
+              )}
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                {member.has_email
+                  ? "Reset links go here. Only the administrator can change it."
+                  : "Set a password first (or with it), then reset links can be sent here."}
               </p>
             </div>
 

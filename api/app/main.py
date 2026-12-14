@@ -97,6 +97,7 @@ def create_app() -> FastAPI:
     from app.routers.simulation import router as simulation_router
     from app.routers.analysis import router as analysis_router
     from app.routers.bootstrap import router as bootstrap_router
+    from app.routers.password_reset import router as password_reset_router
 
     app.include_router(auth_router)
     app.include_router(maintenance_router)
@@ -105,6 +106,7 @@ def create_app() -> FastAPI:
     app.include_router(simulation_router)
     app.include_router(analysis_router)
     app.include_router(bootstrap_router)
+    app.include_router(password_reset_router)
 
     return app
 
