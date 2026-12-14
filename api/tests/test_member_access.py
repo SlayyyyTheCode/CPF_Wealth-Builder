@@ -5,6 +5,9 @@ or a member-access token issued on a correct password. Members without a
 password stay open (public), preserving existing behaviour.
 """
 
+import pytest
+
+
 def _member(name="Protected", password=None):
     body = {
         "name": name, "dob": "1985-04-10",
@@ -163,3 +166,14 @@ def test_deleting_member_removes_its_attempt_rows(client, anon_client, db_sessio
     assert db_session.query(PasswordAttempt).filter_by(member_id=mid).count() == 1
     assert client.delete(f"/members/{mid}").status_code == 204
     assert db_session.query(PasswordAttempt).filter_by(member_id=mid).count() == 0
+
+
+@pytest.mark.parametrize("who,granted", [("anon_client", False), ("client", True)])
+def test_only_the_admin_can_grant_special_access_at_registration(request, who, granted):
+    c = request.getfixturevalue(who)
+    body = {"name": "S", "dob": "1990-01-01", "monthly_gross_wage": 5000,
+            "employment_status": "employee",
+            "balances": {"OA": 0, "SA": 0, "MA": 0, "RA": 0}, "special_access": True}
+    r = c.post("/members", json=body)
+    assert r.status_code == 201
+    assert r.json()["special_access"] is granted

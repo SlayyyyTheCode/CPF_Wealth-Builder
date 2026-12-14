@@ -112,9 +112,13 @@ def list_members(db: Session = Depends(get_db), is_admin: bool = Depends(optiona
 
 
 @router.post("", response_model=MemberOut, status_code=status.HTTP_201_CREATED)
-def create_member(payload: MemberCreate, db: Session = Depends(get_db)):
-    # Any user may create their own client profile (no admin required).
+def create_member(payload: MemberCreate, db: Session = Depends(get_db),
+                  is_admin: bool = Depends(optional_admin)):
+    # Any user may create their own client profile (no admin required), but only
+    # the admin grants CPF Millionaire access (same rule as update_member).
     data = payload.model_dump()
+    if not is_admin:
+        data["special_access"] = False
     data["balances"] = payload.balances.model_dump()
     pw = data.pop("password", None)
     m = MemberProfile(**data)
