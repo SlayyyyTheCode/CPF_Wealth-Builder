@@ -1,7 +1,7 @@
 "use client";
 import { use, useEffect, useState } from "react";
-import { getAnalysis, getMember, peekAnalysis, peekMember, DEFAULT_ANALYSIS_PARAMS } from "@/lib/api";
-import type { Analysis, Residency } from "@/lib/types";
+import { getAnalysis, getMember, getActivePolicy, peekAnalysis, peekMember, peekPolicy, DEFAULT_ANALYSIS_PARAMS } from "@/lib/api";
+import type { Analysis, Member, Residency } from "@/lib/types";
 import { ScenarioCards } from "@/components/scenario-cards";
 import { StrategyList } from "@/components/strategy-list";
 import { TaxMethods } from "@/components/tax-methods";
@@ -18,6 +18,8 @@ export default function OptimisationPage({
   // so the tab paints instantly instead of showing the skeleton every switch.
   const [analysis, setAnalysis] = useState<Analysis | null>(() => peekAnalysis(Number(id)));
   const [residency, setResidency] = useState<Residency>(() => peekMember(Number(id))?.residency ?? "citizen");
+  const [member, setMember] = useState<Member | null>(() => peekMember(Number(id)));
+  const [brs, setBrs] = useState(() => Number(peekPolicy(new Date().getFullYear())?.brs) || 0);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,7 +28,10 @@ export default function OptimisationPage({
       .then((a) => ok && setAnalysis(a))
       .catch((e) => ok && setErr((e as Error).message));
     getMember(Number(id))
-      .then((m) => ok && setResidency(m.residency ?? "citizen"))
+      .then((m) => { if (ok) { setMember(m); setResidency(m.residency ?? "citizen"); } })
+      .catch(() => {});
+    getActivePolicy(new Date().getFullYear())
+      .then((p) => ok && setBrs(Number(p.brs) || 0))
       .catch(() => {});
     return () => {
       ok = false;
@@ -69,7 +74,7 @@ export default function OptimisationPage({
         <StrategyList strategies={analysis.strategies} />
       </section>
 
-      <TaxMethods initialResidency={residency} />
+      <TaxMethods initialResidency={residency} member={member} brs={brs} />
     </>
   );
 }

@@ -12,25 +12,35 @@ export const OA_RATE = 0.025;
 export const SA_RATE = 0.04;
 export const MA_RATE = 0.04;
 
-/** Yearly voluntary OA top-up (OA tab).
+/** Yearly cash top-up to the OA (OA tab).
  *
- *  HYPOTHETICAL. CPF has no OA-only voluntary top-up: RSTU (whose relief cap is
- *  the $8,000 this defaults to) goes to the SA/RA, and the only way to put cash
- *  into the OA is a Voluntary Contribution across all three accounts, split by
- *  age band and capped by the CPF Annual Limit. Modelled here as a flat yearly
- *  amount into the OA at the user's request, for scenario work only. */
+ *  CPF lets Singapore Citizens and PRs aged 16+ top up the OA, SA/RA and MA in
+ *  cash (cpf.gov.sg "Top up your OA, SA and MediSave", updated Dec 2026). OA
+ *  top-ups earn the OA rate and get NO tax relief for an employee; every cash
+ *  top-up counts toward the CPF Annual Limit together with mandatory
+ *  contributions. This used to be modelled as hypothetical with an $8,000 cap
+ *  borrowed from the SA/RA relief cap — neither is true any more. */
 export interface OaParams {
   topup: number;
   startAge: number;
-  capPerYear?: number;
 }
 
-/** Default cap for the hypothetical OA top-up. */
-export const OA_TOPUP_CAP = 8_000;
+/** CPF Annual Limit (mandatory contributions + top-ups per calendar year).
+ *  The live value comes from policy (rstu_caps.annual_limit); this is the
+ *  fallback before the policy has loaded. */
+export const CPF_ANNUAL_LIMIT = 37_740;
+
+/** Ceiling for a yearly OA top-up: nothing above the Annual Limit can be added. */
+export const OA_TOPUP_CAP = CPF_ANNUAL_LIMIT;
 
 /** The top-up actually applied in a year, after the cap. */
 export const cappedTopup = (p: OaParams | undefined): number =>
-  p ? Math.min(Math.max(p.topup, 0), p.capPerYear ?? OA_TOPUP_CAP) : 0;
+  p ? Math.min(Math.max(p.topup, 0), OA_TOPUP_CAP) : 0;
+
+/** How far mandatory contributions plus cash top-ups overshoot the Annual Limit
+ *  (0 when within it). CPF refunds the excess in the following year. */
+export const annualLimitExcess = (mandatory: number, topups: number, limit = CPF_ANNUAL_LIMIT) =>
+  Math.max(Math.max(mandatory, 0) + Math.max(topups, 0) - limit, 0);
 export interface MaParams { topup: number; startAge: number }
 export interface SaParams { topup: number; transfer: number; startAge: number; transferStartAge: number; years: number }
 

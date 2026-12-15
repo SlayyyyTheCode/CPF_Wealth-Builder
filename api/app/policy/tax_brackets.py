@@ -19,7 +19,11 @@ INCOME_TAX_2026 = [
     {"upper": None, "rate": 0.24},
 ]
 
-RSTU_CAPS_2026 = {"self": 8000, "family": 8000, "combined": 16000}
+# self/family/combined: yearly tax-relief caps for cash top-ups (CPF "How much tax
+# relief can I enjoy when I make cash top-ups"). annual_limit: the CPF Annual
+# Limit, which caps mandatory contributions + all top-ups per recipient per
+# calendar year (CPF "Top up your OA, SA and MediSave"; = 37% x $102,000).
+RSTU_CAPS_2026 = {"self": 8000, "family": 8000, "combined": 16000, "annual_limit": 37740}
 
 # Supplementary Retirement Scheme. Foreigners get the higher $35,700 cap
 # *because* they receive no CPF (and thus no CPF relief) — this asymmetry is

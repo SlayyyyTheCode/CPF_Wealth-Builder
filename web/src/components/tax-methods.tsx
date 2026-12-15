@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { taxEstimate, taxReliefCalc } from "@/lib/api";
 import { sgd } from "@/lib/format";
-import type { TaxEstimate, TaxRelief, Residency } from "@/lib/types";
+import type { TaxEstimate, TaxRelief, Residency, Member } from "@/lib/types";
+import { MRSS, mrssChecks, mrssVerdict } from "@/lib/mrss";
 
 /* ------------------------------------------------------------------ */
 /* Shared input style                                                   */
@@ -193,7 +194,8 @@ function CpfTopupCard({
         <h3 className="font-semibold">Top up your CPF account</h3>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           Cash top-up to your SA/RA or MediSave. Relief cap S$8,000 a year for
-          yourself, plus another S$8,000 for loved ones.
+          yourself, plus another S$8,000 for loved ones. A top-up that is matched
+          under the Matched Retirement Savings Scheme gets no tax relief.
         </p>
       </div>
       <div className="space-y-2">
@@ -230,6 +232,62 @@ function CpfTopupCard({
           {err}
         </p>
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Matched Retirement Savings Scheme — eligibility indication           */
+/* ------------------------------------------------------------------ */
+function MrssCard({ member, brs }: { member: Member; brs: number }) {
+  const checks = mrssChecks({
+    year: new Date().getFullYear(),
+    dobYear: Number(member.dob.slice(0, 4)),
+    residency: member.residency ?? "citizen",
+    retirementSavings: member.balances.RA + member.balances.SA,
+    monthlyIncome: member.monthly_gross_wage,
+    brs,
+  });
+  const verdict = mrssVerdict(checks);
+  const mark = { met: "✓", "not-met": "✗", unknown: "?" } as const;
+  return (
+    <div className={`${cardCls} sm:col-span-2 lg:col-span-3`}>
+      <div>
+        <h3 className="font-semibold">Matched Retirement Savings Scheme (MRSS)</h3>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          CPF matches cash top-ups to your RA or SA dollar for dollar — up to S${MRSS.maxGrantPerYear.toLocaleString()} a
+          year, S${MRSS.lifetimeLimit.toLocaleString()} for life. CPF checks eligibility each year from the previous
+          year&apos;s data; there is nothing to apply for.
+        </p>
+      </div>
+      <ul className="space-y-1 text-sm">
+        {checks.map((c) => (
+          <li key={c.label} className="flex gap-2">
+            <span
+              aria-label={c.status}
+              className={`w-4 shrink-0 text-center font-bold ${
+                c.status === "met" ? "text-emerald-600 dark:text-emerald-400"
+                : c.status === "not-met" ? "text-[var(--color-error)]" : "text-[var(--color-muted)]"}`}
+            >
+              {mark[c.status]}
+            </span>
+            <span>
+              {c.label}
+              <span className="block text-xs text-[var(--color-muted)]">{c.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p role="status" className="text-sm font-medium text-[var(--color-primary)]">
+        {verdict === "possible"
+          ? "You may qualify — confirm your property details with CPF."
+          : "You are unlikely to qualify on the checks above."}
+      </p>
+      <p className="text-xs text-[var(--color-muted)]">
+        To be matched for this year, top up by 31 December with a one-time PayNow top-up (a recurring GIRO
+        top-up needed to start by 31 October). The grant is generally credited by end-February. Matched
+        top-ups get no tax relief. Source: cpf.gov.sg matching grant for retirement, Nov 2026.
+      </p>
     </div>
   );
 }
@@ -477,7 +535,9 @@ function TaxAfterDeductionCard({
 /* ------------------------------------------------------------------ */
 /* Main export                                                           */
 /* ------------------------------------------------------------------ */
-export function TaxMethods({ initialResidency = "citizen" }: { initialResidency?: Residency } = {}) {
+export function TaxMethods(
+  { initialResidency = "citizen", member, brs = 0 }: { initialResidency?: Residency; member?: Member | null; brs?: number } = {},
+) {
   const [income, setIncome] = useState(100000);
   const [srs, setSrs] = useState(15300);
   const [residency, setResidency] = useState<Residency>(initialResidency);
@@ -582,6 +642,7 @@ export function TaxMethods({ initialResidency = "citizen" }: { initialResidency?
             "($3,500 if a key appointment holder). Wife of an NSman: $750. Parent of an NSman: $750."
           }
         />
+        {member && brs > 0 && <MrssCard member={member} brs={brs} />}
         <TaxAfterDeductionCard income={income} srs={srs} rstu={rstu} charity={charity} parent={parent} ns={ns} />
       </div>
     </section>

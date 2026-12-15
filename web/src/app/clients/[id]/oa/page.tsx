@@ -12,7 +12,7 @@ import { ErrorState } from "@/components/error-state";
 import { sgd } from "@/lib/format";
 import {
   getWhatIf, setWhatIf, simulateOaSplit, realValue,
-  CPFIS_OA_FLOOR, cpfisStockCap, cpfisGoldCap, OA_TOPUP_CAP,
+  CPFIS_OA_FLOOR, cpfisStockCap, cpfisGoldCap,
   OA_RATE,
 } from "@/lib/whatif";
 
@@ -164,7 +164,7 @@ export default function OaPage({
       { keepInOa: invKeep, startAge: invAge, ratePct: invRate, monthly: invMonthly },
       { monthly: mortgageMth, startAge: mortgageAge },
       undefined,
-      { topup, startAge: topupAge, capPerYear: OA_TOPUP_CAP },
+      { topup, startAge: topupAge },
     ),
     [years, invKeep, invAge, invRate, invMonthly, mortgageMth, mortgageAge, topup, topupAge],
   );
@@ -688,8 +688,10 @@ export default function OaPage({
           Each top-up grows at 2.5% from the age you pick. You can invest it below.
         </p>
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-muted)]">
-          <span className="font-semibold text-[var(--color-fg)]">What-if only.</span>{" "}
-          CPF doesn&apos;t let you top up your OA on its own — cash top-ups go to your SA or RA.
+          <span className="font-semibold text-[var(--color-fg)]">Cash top-ups to the OA are allowed</span>{" "}
+          for Singapore Citizens and PRs aged 16+ (for example via PayNow). They earn 2.5%, get no tax
+          relief, can&apos;t be reversed, and count toward the CPF Annual Limit together with your
+          salary CPF.
         </p>
       </div>
 

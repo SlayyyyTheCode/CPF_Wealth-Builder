@@ -31,7 +31,7 @@ import { NumberInput } from "@/components/number-input";
 import { getMember, simulate, getActivePolicy, peekMember, peekSim } from "@/lib/api";
 import type { Member, SimResult, Balances } from "@/lib/types";
 import { sgd, sgdCompact } from "@/lib/format";
-import { buildScenario, getWhatIf, setWhatIf, OA_TOPUP_CAP } from "@/lib/whatif";
+import { buildScenario, getWhatIf, setWhatIf, OA_TOPUP_CAP, CPF_ANNUAL_LIMIT, annualLimitExcess } from "@/lib/whatif";
 import type { WhatIfParams } from "@/lib/whatif";
 
 const total = (b: Balances) => b.OA + b.SA + b.MA + b.RA;
@@ -40,11 +40,12 @@ const total = (b: Balances) => b.OA + b.SA + b.MA + b.RA;
    store the account tabs read, so nothing about the maths changes — this only
    moves the controls into one place. */
 function TopUpPlanner({
-  whatIf, firstAge, inflow, onPatch,
+  whatIf, firstAge, inflow, annualLimit, onPatch,
 }: {
   whatIf: WhatIfParams;
   firstAge: number;
   inflow: { OA: number; SA: number; MA: number; RA: number } | null;
+  annualLimit: number;
   onPatch: (patch: WhatIfParams) => void;
 }) {
   const oaTopup = whatIf.oa?.topup ?? 0;
@@ -60,11 +61,14 @@ function TopUpPlanner({
   // Each setter passes the WHOLE account slice, since the store merges at the
   // account level — omitting a field would wipe it.
   const setOa = (p: Partial<NonNullable<WhatIfParams["oa"]>>) =>
-    onPatch({ oa: { topup: oaTopup, startAge: oaStart, capPerYear: OA_TOPUP_CAP, ...p } });
+    onPatch({ oa: { topup: oaTopup, startAge: oaStart, ...p } });
   const setSa = (p: Partial<NonNullable<WhatIfParams["sa"]>>) =>
     onPatch({ sa: { topup: saTopup, transfer: saTransfer, startAge: saStart, transferStartAge: saTransferStart, years: saYears, ...p } });
   const setMa = (p: Partial<NonNullable<WhatIfParams["ma"]>>) =>
     onPatch({ ma: { topup: maTopup, startAge: maStart, ...p } });
+
+  const mandatory = inflow ? inflow.OA + inflow.SA + inflow.MA + inflow.RA : 0;
+  const excess = annualLimitExcess(mandatory, oaTopup + saTopup + maTopup, annualLimit);
 
   const inCls = "w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm";
   const lblCls = "mb-1 block text-xs text-[var(--color-muted)]";
@@ -97,7 +101,7 @@ function TopUpPlanner({
               <span className="font-semibold text-[var(--color-primary)]">+{yr(oaTopup)}</span>
             </p>
           )}
-          <p className="mt-1 text-xs text-[var(--color-muted)]">Max {sgd(OA_TOPUP_CAP)}/Yr (What-If Only).</p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]">Cash top-up, no tax relief. Limited by the CPF Annual Limit below.</p>
         </div>
 
         {/* SA */}
@@ -163,6 +167,15 @@ function TopUpPlanner({
           <p className="mt-1 text-xs text-[var(--color-muted)]">Shown In The MediSave Card Below.</p>
         </div>
       </div>
+      <p className="mt-3 text-xs text-[var(--color-muted)]">
+        CPF Annual Limit: {sgd(annualLimit)} a year for your salary CPF plus all cash top-ups
+        (about {sgd(Math.round(mandatory))} of it is your salary CPF).
+        {excess > 0 && (
+          <span role="alert" className="ml-1 font-semibold text-[var(--color-error)]">
+            These top-ups are {sgd(Math.round(excess))} over it — CPF refunds the excess the following year.
+          </span>
+        )}
+      </p>
     </div>
   );
 }
@@ -180,6 +193,7 @@ export default function ClientDashboard({ params }: { params: Promise<{ id: stri
   const [frsInfo, setFrsInfo] = useState<{ frs: number; sumRate: number; baseYear: number }>(
     { frs: 0, sumRate: 0.035, baseYear: new Date().getFullYear() },
   );
+  const [annualLimit, setAnnualLimit] = useState(CPF_ANNUAL_LIMIT);
   const [scenAge, setScenAge] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   // The Top-Up Planner edits these live. Seeded from the shared store so the
@@ -199,6 +213,8 @@ export default function ClientDashboard({ params }: { params: Promise<{ id: stri
           sumRate: Number(growth?.sum_rate ?? 0.035),
           baseYear: Number(policy.effective_year) || new Date().getFullYear(),
         });
+        const caps = policy.rstu_caps as { annual_limit?: number } | undefined;
+        if (caps?.annual_limit) setAnnualLimit(Number(caps.annual_limit));
         setScenAge((a) => a ?? run.result.years[0]?.age ?? null);
       })
       .catch(e => ok && setErr((e as Error).message));
@@ -300,6 +316,7 @@ export default function ClientDashboard({ params }: { params: Promise<{ id: stri
           whatIf={whatIf}
           firstAge={firstAge}
           inflow={res.years[0]?.contribution_by_account ?? null}
+          annualLimit={annualLimit}
           onPatch={patchWhatIf}
         />
 
@@ -344,8 +361,8 @@ export default function ClientDashboard({ params }: { params: Promise<{ id: stri
         </div>
         <p className="mt-2 text-xs text-[var(--color-muted)]">
           Projections assume CPF&apos;s 4% interest floor on SA, MA and RA continues. CPF has extended
-          it only until 31 Dec 2027 (the formula rate is currently 3.06%), so later years could earn
-          less. Source: cpf.gov.sg interest rates page, Nov 2026.
+          it only until 31 Dec 2027 (the formula rate is currently 3.19%), so later years could earn
+          less. Source: cpf.gov.sg interest rates page, Dec 2026.
         </p>
 
         {/* MediSave (MA) — separate, not payout-eligible */}

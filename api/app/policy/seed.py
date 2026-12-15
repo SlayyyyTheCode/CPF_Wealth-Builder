@@ -46,17 +46,15 @@ SEED_2026 = {
 #     (55-60: 34% -> 35.5%, 60-65: 25% -> 26%; increase goes to the RA).
 #   - Ordinary Wage ceiling stays $8,000 (stated in CPF's Jan-2027 rate table).
 #
-# NOT YET ANNOUNCED — BHS for 2027. CPF's page says only that it "will be
-# adjusted yearly". Until it is published this carries the growth-assumption
-# ESTIMATE, 79,000 x (1 + 4.5%) = 82,555 — exactly what the engine already
-# projected for 2027 before this snapshot existed, so BHS behaviour does not
-# change. Replace with the official figure when CPF announces it (the monthly
-# policy check flags the difference).
+# BHS 2027 = $83,000: CPF news release "CPF interest rates from 1 January to
+# 31 March 2027 and Basic Healthcare Sum for 2027" (15 Dec 2026) and the BHS
+# article ("For CPF members below age 65 in 2027 the prevailing BHS is $83,000").
+# This replaced the 82,555 growth-assumption estimate (migration 0017).
 SEED_2027 = {
     **SEED_2026,
     "effective_year": 2027,
     "frs": 228200, "brs": 114100, "ers": 456400,
-    "bhs": 82555,                      # ESTIMATE — see note above
+    "bhs": 83000,                      # official, announced 15 Dec 2026
     "contribution_rates": CONTRIBUTION_2027,
     "allocation_rates": ALLOCATION_2027,
 }

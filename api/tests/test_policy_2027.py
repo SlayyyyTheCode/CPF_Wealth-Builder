@@ -29,6 +29,17 @@ def test_2027_retirement_sums_are_the_official_figures():
     assert SEED_2027["ers"] == 2 * SEED_2027["frs"] == 4 * SEED_2027["brs"]
 
 
+def test_2027_bhs_is_the_official_figure_not_the_growth_estimate():
+    assert SEED_2027["bhs"] == 83000           # CPF news release, 15 Dec 2026
+    assert SEED_2027["bhs"] != round(SEED_2026["bhs"] * 1.045)
+
+
+def test_annual_limit_is_policy_data_and_equals_37pct_of_the_wage_ceiling():
+    assert SEED_2026["rstu_caps"]["annual_limit"] == SEED_2027["rstu_caps"]["annual_limit"] == 37740
+    assert 37740 == round(0.37 * SEED_2026["additional_wage_ceiling"])
+    assert SEED_2026["rstu_caps"]["self"] == 8000   # relief caps unchanged
+
+
 def test_2027_contribution_rates_official():
     c = SEED_2027["contribution_rates"]
     assert c["55-60"] == 0.355     # was 34%
